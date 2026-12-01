@@ -13,6 +13,10 @@ using MyConcierge.Presentation.Securite;
 using System.Text;
 using System.Threading.RateLimiting;
 
+// PostgreSQL : on garde les dates telles quelles (sans fuseau), comme avant avec SQL Server.
+// Sans ce réglage, PostgreSQL refuse les dates qui ne sont pas en UTC (contrats, suppressions).
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Ajouter les services pour l'API
@@ -44,7 +48,7 @@ builder.Services.AddControllers();
 
 // Ajouter la connexion à la base de données
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // Ajouter les services et repositories
 builder.Services.AddScoped<IReferenceTypeRepository, ReferenceTypeRepository>();
@@ -124,11 +128,15 @@ app.UseAuthorization();
 // Active les routes pour Swagger
 app.MapControllers();
 
-// Premier compte : créé au démarrage s'il n'existe encore aucun compte (réglage CompteInitial dans les secrets)
+// Au démarrage : on ajoute les types de départ absents, puis le premier compte s'il n'existe encore aucun compte
+// (réglage CompteInitial dans les secrets)
 using (var portee = app.Services.CreateScope())
 {
     try
     {
+        var contexte = portee.ServiceProvider.GetRequiredService<AppDbContext>();
+        await DonneesDeDepart.AjouterLesTypesAbsentsAsync(contexte);
+
         var compteService = portee.ServiceProvider.GetRequiredService<CompteService>();
         var erreur = await compteService.CreerCompteInitialSiNecessaireAsync(
             app.Configuration["CompteInitial:Nom"],
@@ -140,7 +148,7 @@ using (var portee = app.Services.CreateScope())
     }
     catch (Exception exception)
     {
-        app.Logger.LogError(exception, "Impossible de vérifier ou créer le compte initial. La migration des comptes est-elle appliquée ?");
+        app.Logger.LogError(exception, "Impossible d'ajouter les données de départ ou le compte initial. Les migrations sont-elles appliquées ?");
     }
 }
 

@@ -33,7 +33,7 @@ L'API REST de **MyConcierge** suit une architecture **Clean Architecture** et **
 ---
 
 ## 🛢 **Modèle de la Base de Données**
-L'architecture de la **base de données** suit une **approche relationnelle avec SQL Server**, et les entités sont conçues pour **éviter la redondance et maximiser la flexibilité**.
+L'architecture de la **base de données** suit une **approche relationnelle avec PostgreSQL**, et les entités sont conçues pour **éviter la redondance et maximiser la flexibilité**.
 
 ### 🔹 **Schéma Simplifié**
 📂 **MyConcierge.Database**

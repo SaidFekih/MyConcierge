@@ -6,7 +6,7 @@ _Dernière mise à jour : 2026-11-25_
 Créer / lire / modifier / supprimer des unités, des utilisateurs (locataires, propriétaires) et des contrats de location, et suivre les paiements de loyer. Authentification en cours de préparation.
 
 ## Fait
-- Backend .NET 8, 4 couches (Domain / Application / Infrastructure / Presentation), EF Core, SQL Server
+- Backend .NET 8, 4 couches (Domain / Application / Infrastructure / Presentation), EF Core, PostgreSQL
 - Entités : Utilisateur, Unite, ContratsLocation, ReferenceType, Paiement
 - CRUD complet (GET, GET par id, POST, PUT, DELETE) : unités, utilisateurs, contrats, types
 - ReferenceType : PUT / DELETE (suppression refusée si le type est utilisé)
@@ -36,7 +36,7 @@ Créer / lire / modifier / supprimer des unités, des utilisateurs (locataires, 
 Authentification (connexion obligatoire avant tout accès à l'API et à l'écran)
 
 ## Ensuite (une à la fois)
-1. Déploiement (API, base SQL Server, frontend compilé, configuration de production)
+1. Déploiement (API, base PostgreSQL (Neon), frontend compilé, configuration de production)
 2. Même panneau latéral pour les utilisateurs
 3. Vrais tests unitaires (le projet Tests est vide)
 4. Notes, maintenance, tableau de bord
