@@ -1,14 +1,18 @@
 import { Notify } from 'quasar'
 import { session, fermerSession } from './session'
 
-// Petit helper pour appeler l'API .NET (le proxy de Vite redirige /api vers le backend)
+// Adresse de l'API : vide en développement (le proxy de Vite redirige /api vers le backend).
+// En ligne, elle vient de la variable VITE_API_URL définie lors de la compilation (ex. https://mon-api.onrender.com).
+const adresseDeLApi = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+// Petit helper pour appeler l'API .NET
 async function appeler(methode, url, corps) {
   // Le jeton de connexion est envoyé à chaque appel
   const entetes = {}
   if (corps) entetes['Content-Type'] = 'application/json'
   if (session.jeton) entetes['Authorization'] = 'Bearer ' + session.jeton
 
-  const reponse = await fetch('/api' + url, {
+  const reponse = await fetch(adresseDeLApi + '/api' + url, {
     method: methode,
     headers: entetes,
     body: corps ? JSON.stringify(corps) : undefined

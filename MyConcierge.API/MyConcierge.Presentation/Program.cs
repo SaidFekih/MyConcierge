@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using MyConcierge.Domain.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -48,7 +49,10 @@ builder.Services.AddControllers();
 
 // Ajouter la connexion à la base de données
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        // La base gratuite (Neon) s'endort : on réessaie quelques fois si elle se réveille encore
+        npgsql => npgsql.EnableRetryOnFailure(3)));
 
 // Ajouter les services et repositories
 builder.Services.AddScoped<IReferenceTypeRepository, ReferenceTypeRepository>();
@@ -108,19 +112,50 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
 });
 
+// CORS : le site (Cloudflare Pages) a une autre adresse que l'API, l'API doit donc l'autoriser.
+// Cors:Origines = adresses du site autorisées, séparées par des virgules (variable Cors__Origines sur le serveur).
+// En développement, le proxy de Vite rend le CORS inutile : on laisse la liste vide.
+var originesAutorisees = (builder.Configuration["Cors:Origines"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(origine => origine.TrimEnd('/'))
+    .ToArray();
+
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(originesAutorisees).AllowAnyHeader().AllowAnyMethod()));
+
+// Derrière le proxy de l'hébergeur (Render) : on lit la vraie adresse IP du visiteur et le protocole (https)
+// que le proxy transmet. Sans ça, la limite d'essais de connexion verrait toujours la même adresse (celle du proxy).
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 
 var app = builder.Build();
 
-// Activer Swagger en mode développement
+app.UseForwardedHeaders();
+
+// Activer Swagger en mode développement seulement
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
     app.MapGet("/", () => Results.Redirect("/swagger/index.html")).AllowAnonymous();
+
+    // En ligne, c'est l'hébergeur qui gère le HTTPS
+    app.UseHttpsRedirection();
+}
+else
+{
+    app.MapGet("/", () => "MyConcierge API").AllowAnonymous();
 }
 
-app.UseHttpsRedirection();
+// Adresse de vérification : l'hébergeur l'appelle pour savoir que l'API répond
+app.MapGet("/sante", () => "OK").AllowAnonymous();
 
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -128,13 +163,14 @@ app.UseAuthorization();
 // Active les routes pour Swagger
 app.MapControllers();
 
-// Au démarrage : on ajoute les types de départ absents, puis le premier compte s'il n'existe encore aucun compte
-// (réglage CompteInitial dans les secrets)
+// Au démarrage : on applique les migrations en attente (base neuve ou mise à jour), on ajoute les types de départ absents,
+// puis le premier compte s'il n'existe encore aucun compte (réglage CompteInitial dans les secrets)
 using (var portee = app.Services.CreateScope())
 {
     try
     {
         var contexte = portee.ServiceProvider.GetRequiredService<AppDbContext>();
+        await contexte.Database.MigrateAsync();
         await DonneesDeDepart.AjouterLesTypesAbsentsAsync(contexte);
 
         var compteService = portee.ServiceProvider.GetRequiredService<CompteService>();
@@ -148,7 +184,7 @@ using (var portee = app.Services.CreateScope())
     }
     catch (Exception exception)
     {
-        app.Logger.LogError(exception, "Impossible d'ajouter les données de départ ou le compte initial. Les migrations sont-elles appliquées ?");
+        app.Logger.LogError(exception, "Impossible de préparer la base de données (migrations, données de départ ou compte initial). La connexion à la base est-elle correcte ?");
     }
 }
 
