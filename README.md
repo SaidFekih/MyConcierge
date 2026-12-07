@@ -5,7 +5,7 @@
 **MyConcierge** est une solution complète pour la gestion de locations immobilières.  
 Elle permet aux **propriétaires** de gérer leurs unités locatives (**appartements, chambres, immeubles**), de suivre les **contrats de location** et de gérer les **locataires** de manière efficace.
 
-Ce projet est conçu avec une architecture **scalable, modulaire et maintenable**, en suivant les bonnes pratiques **.NET et React**.
+Ce projet est conçu avec une architecture **scalable, modulaire et maintenable**, en suivant les bonnes pratiques **.NET et Vue.js**.
 
 ---
 
@@ -52,5 +52,5 @@ L'architecture de la **base de données** suit une **approche relationnelle avec
 
 ---
 
-## 🎨 **Frontend (React.js)**
-📂 **MyConcierge.Web** *(Frontend React)*
+## 🎨 **Frontend (Vue 3 + Quasar)**
+📂 **MyConcierge.Web** *(Frontend Vue)*
